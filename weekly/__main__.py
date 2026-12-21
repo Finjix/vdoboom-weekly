@@ -1,4 +1,4 @@
-"""ADXRay acquisition and local previews. The agent and user decide what to make."""
+"""ADXRay acquisition and proposal text. The agent and user decide what to make."""
 import argparse
 from pathlib import Path
 
@@ -13,7 +13,7 @@ def main():
     commands.add_parser("login", help="首次登录或重新认证，用独立浏览器窗口登录")
     scan = commands.add_parser("scan", help="采集候选卡片和封面，不下载整批视频")
     fetch = commands.add_parser("fetch", help="按本批编号获取入围视频、日期和分镜预览")
-    present = commands.add_parser("preview", help="将 concepts.json 和本地原片做成可跳转的选案页")
+    present = commands.add_parser("proposals", help="校验 concepts.json，输出各方案文字和要发送的参考视频")
     direction = commands.add_parser("direction", help="选案后导出该案的拍摄提纲，不提交生成")
     direction.add_argument("choice", type=int, help="用户选定的方案序号，从 1 开始")
     for command in (scan, fetch, present, direction):
@@ -28,8 +28,8 @@ def main():
         browser.login()
         return
     out = args.out.resolve()
-    if args.command == "preview":
-        print(preview.render(out))
+    if args.command == "proposals":
+        print(preview.proposals(out))
         return
     if args.command == "direction":
         print(preview.direction(out, args.choice))

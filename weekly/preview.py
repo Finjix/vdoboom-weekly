@@ -1,6 +1,4 @@
-"""Share the same source cues and performance notes between preview and production."""
-from html import escape
-import json
+"""Share the same source cues and performance notes between proposals and production."""
 from math import isfinite
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -87,14 +85,6 @@ def _load(out, choice=None):
         plan.update(n=n, source=source["product"], file=f.as_posix(), url=source["url"],
                     first=source["first"], active_days=source["active_days"], plan_count=source["plan_count"],
                     clip=f"{start:g}–{end:g} 秒")
-        # Use only an existing local still. A browser should not fetch remote posters.
-        poster = plan.get("poster", "")
-        if not poster and "frame" in plan:
-            poster = f"样片拆解/ref{source['no']:03}/analysis/sample_frames/f_{plan['frame']:04}.jpg"
-        if (not poster or ":" in poster or Path(poster).anchor
-                or not (out / poster).resolve().is_relative_to(out.resolve()) or not (out / poster).is_file()):
-            poster = ""
-        plan["poster"] = poster
     return plans, cards, sources
 
 
@@ -118,10 +108,7 @@ def direction(out, choice):
         "## 分镜依据", "",
         "新片时间按导出成片计。原片秒数从素材开头计。一拍可以跨镜，同一长镜也可包含多拍。", "",
     ]
-    for b in exp["beats"]:
-        marker = " · 植入" if b.get("brand") is True else ""
-        lines.extend([f"### 新片 {b['at']:g} 秒 · {b['name']}{marker}", "",
-                      f"原片 {b['src']:g} 秒　{b['watch']}", "", f"新片　{b['play']}", ""])
+    lines += _beats(p)
     target = out / "direction.md"
     content = "\n".join(lines)
     if target.exists() and target.read_text(encoding="utf-8") != content:
@@ -130,16 +117,44 @@ def direction(out, choice):
     return target
 
 
-def render(out):
+def _beats(plan, level="###"):
+    lines = []
+    for b in plan["experience"]["beats"]:
+        marker = " · 植入" if b.get("brand") is True else ""
+        lines.extend([f"{level} 新片 {b['at']:g} 秒 · {b['name']}{marker}", "",
+                      f"原片 {b['src']:g} 秒　{b['watch']}", "", f"新片　{b['play']}", ""])
+    return lines
+
+
+def proposals(out):
+    """Return every proposal as text plus the local reference videos to send with it. Writes nothing."""
     plans, cards, sources = _load(out)
-    template = Path(__file__).with_name("selection.html").read_text(encoding="utf-8")
     period = " — ".join(cards[-1]["window"])
     count = len({c["product"] for c in cards})
-    stats = f"{count} 款游戏　/　{len(cards)} 条去重候选　/　{len(sources)} 条原片"
-    notes = '<a href="复核记录.md">复核记录</a>' if (out / "复核记录.md").is_file() else ""
-    data = json.dumps(plans, ensure_ascii=False).replace("<", r"\u003c")
-    html = (template.replace("__PERIOD__", escape(period)).replace("__STATS__", stats)
-            .replace("__NOTES__", notes).replace("__PLANS__", data))
-    target = out / "选案.html"
-    target.write_text(html, encoding="utf-8")
-    return target
+    lines = [f"# 《无尽冬日》选案 · {period}", "",
+             f"{count} 款游戏　/　{len(cards)} 条去重候选　/　{len(sources)} 条原片", ""]
+    for p in plans:
+        lines += [
+            f"## 方案 {p['n']} · {p['title']}", "",
+            f"{p['kind']} · 预计 {p['len']:g} 秒 · 角色　{p['cast']}", "",
+            f"{p['one']}　{p['line']}", "",
+            f"主参考　{p['source']} · {p['ref']} · {p['clip']}　{(out / p['file']).as_posix()}",
+            f"首投 {p['first']} · 投放 {p['active_days']} 天 · 关联计划 {p['plan_count']}　{p['url']}",
+            f"AI 依据　{p['proof']}", "",
+            f"原片　{p['curve']}", "", f"改编　{p['delta']}", "",
+            f"值得保留　{p['why']}", "", f"难拍之处　{p['risk']}", "",
+        ]
+        if "experience" in p:
+            exp = p["experience"]
+            lines += [f"- **{label}**　{exp[key]}" for key, label in NOTES.items()]
+            lines += [f"- **声音与停顿**　{p['cue']}", f"- **配乐参考**　{p.get('track') or '待核实'}", ""]
+            lines += _beats(p, "####")
+        else:  # Archived proposals keep their old story table.
+            lines += [f"- {' · '.join(map(str, row))}" for row in p["story"]]
+            lines += [f"- 原片 {t:g} 秒 · {name}" for t, name in p["stops"]]
+            lines += [f"- **声音与停顿**　{p['cue']}", ""]
+    files = dict.fromkeys((out / p["file"]).as_posix() for p in plans)
+    lines += ["## 发送的参考视频", "", *[f"- {f}" for f in files]]
+    if (out / "复核记录.md").is_file():
+        lines += ["", f"复核记录　{(out / '复核记录.md').as_posix()}"]
+    return "\n".join(lines)

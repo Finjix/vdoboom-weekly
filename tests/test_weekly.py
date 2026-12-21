@@ -82,12 +82,15 @@ class Proposals(unittest.TestCase):
                                              dict(src=5, at=0, name="抢座", watch="</script>抢拍", play="两人伸手"),
                                              dict(src=17.2, at=9, name="改口", watch="转头", play="无尽冬日", brand=True)]))
 
-    def test_preview_and_direction_share_cues(self):
+    def test_proposals_and_direction_share_cues(self):
         catalog.write(self.out / "concepts.json", [dict(self.plan, title="未选中的方向"), self.plan])
-        html = preview.render(self.out).read_text(encoding="utf-8")
-        self.assertNotIn("</script>抢拍", html)
-        self.assertIn('[17.2, "改口"]', html)
-        self.assertFalse((self.out / "direction.md").exists())
+        files = set(self.out.iterdir())
+        text = preview.proposals(self.out)
+        self.assertEqual(set(self.out.iterdir()), files)
+        for part in ("方案 1 · 未选中的方向", "方案 2 · 暖座", "新片 9 秒 · 改口 · 植入", "原片 17.2 秒",
+                     "两人伸手", (self.out / "videos/012.mp4").as_posix()):
+            self.assertIn(part, text)
+        self.assertEqual(text.count("videos/012.mp4"), 3)
         with self.assertRaisesRegex(ValueError, "请选择方案"):
             preview.direction(self.out, 0)
         target = preview.direction(self.out, 2)
@@ -118,18 +121,18 @@ class Proposals(unittest.TestCase):
             with self.subTest(changes=changes):
                 catalog.write(self.out / "concepts.json", [dict(self.plan, experience=dict(exp, **changes))])
                 with self.assertRaisesRegex(ValueError, reason):
-                    preview.render(self.out)
+                    preview.proposals(self.out)
 
     def test_readme_example_is_usable(self):
         readme = (Path(__file__).parents[1] / "README.md").read_text(encoding="utf-8")
         example = json.loads(readme.split("```json", 1)[1].split("```", 1)[0])
         catalog.write(self.out / "concepts.json", example)
-        self.assertTrue(preview.render(self.out).exists())
+        self.assertTrue(preview.proposals(self.out))
         self.assertTrue(preview.direction(self.out, 1).exists())
 
 
 class Archive(unittest.TestCase):
-    def test_preview_uses_local_sources_and_bounds(self):
+    def test_proposals_use_local_sources_and_bounds(self):
         with TemporaryDirectory() as temp:
             out = Path(temp)
             (out / "videos").mkdir()
@@ -145,16 +148,14 @@ class Archive(unittest.TestCase):
                            cast="03", risk="道具", proof="标识", curve="观察", delta="差异",
                            cue="鼓点", time=13, start=3, stops=[[4, "回看"]])
             catalog.write(out / "concepts.json", [concept])
-            page = preview.render(out).read_text(encoding="utf-8")
-            self.assertIn("videos/012.mp4", page)
-            self.assertIn(source["url"], page)
-            self.assertNotIn("</script>标题", page)
-            self.assertNotIn("__PLANS__", page)
+            page = preview.proposals(out)
+            for part in ("videos/012.mp4", source["url"], "</script>标题", "疑问", "原片 4 秒 · 回看"):
+                self.assertIn(part, page)
             with self.assertRaisesRegex(ValueError, "补齐 experience"):
                 preview.direction(out, 1)
             catalog.write(out / "concepts.json", [dict(concept, time=25)])
             with self.assertRaisesRegex(ValueError, "超出参考时长"):
-                preview.render(out)
+                preview.proposals(out)
 
     def test_similarity_requires_multiple_informative_frames(self):
         f = ["aaaaf99aaca00000", "6b7a5c4d1ebe932a", "567890abcdeff00f", None]
