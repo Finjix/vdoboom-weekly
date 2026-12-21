@@ -21,10 +21,23 @@ aside{padding:20px}section{padding:23px 28px}video{width:100%;display:block;back
 .metrics b{color:#143d42;display:block;font-size:18px;line-height:1.4}
 .quiet{color:#4f696e;font-size:13px;line-height:1.65}aside p{margin-top:8px;font-size:14px}a{color:#075f68;text-underline-offset:3px}
 .links{margin-top:12px;font-size:13px;display:flex;gap:16px}#quote{font-size:clamp(21px,2.6vw,28px);line-height:1.45}#logline{margin-top:6px;color:#37575e;font-size:16px}#beats{margin-top:18px}
-.beat{display:grid;grid-template-columns:59px 1fr;gap:12px;padding:11px 0;border-top:1px solid #e3eae8}
+.beat{display:grid;grid-template-columns:78px 1fr;gap:12px;padding:11px 0;border-top:1px solid #e3eae8}
 .beat time{font:700 14px/1.8 Consolas,monospace;color:#1c7c76}
 .beat b{font-size:15px}p{line-height:1.65}
 .beat p{margin-top:2px;color:#38555a}
+.beat .watch{font-size:13px;color:#577174;margin:3px 0 5px}
+.beat .tag{margin-left:8px;white-space:nowrap}
+.beat button{display:block;border:0;background:transparent;color:#075f68;font-size:12px;text-decoration:underline;text-underline-offset:3px;padding:5px 0}
+.beat.active{background:#f0f8f6}
+.beat.active button{font-weight:bold}
+.chips button.active{background:#0b706b;color:white}
+nav button:only-child{grid-column:1/-1}
+#placement{border-radius:8px;background:#e9f5f1;color:#155854;padding:10px 14px;margin-top:14px;font-size:14px}
+#style p{font-size:14px;color:#38555a}
+#style b{display:block;color:#143d42}
+#style{border-top:1px solid #e3eae8;margin-top:16px}
+.monitor{background:white}
+@media(min-width:891px) and (min-height:610px){.monitor{position:sticky;top:0;padding:14px 0;z-index:1}aside{align-self:stretch;overflow:clip;padding-top:6px}}
 .note{background:#fff2dd;border-left:3px solid #e89c38;border-radius:0 6px 6px 0;padding:12px 16px;margin-top:10px;color:#72471d;font-size:14px}
 .info{padding:19px 24px;margin-top:17px;display:grid;grid-template-columns:1fr 1fr;gap:21px}
 .info p{font-size:14px;color:#36565a;margin:4px 0}
@@ -38,7 +51,7 @@ aside{padding:20px}section{padding:23px 28px}video{width:100%;display:block;back
 .layout{grid-template-columns:1fr}section{grid-row:1;padding:20px}
 .info{grid-template-columns:1fr}nav{gap:7px}nav button{display:block;padding:10px}nav strong{font-size:18px;display:block;text-align:left}nav b{font-size:14px}nav small{font-size:11px}
 .right{text-align:left}
-.beat{grid-template-columns:50px 1fr}
+.beat{grid-template-columns:71px 1fr;gap:8px}
 .metrics{gap:15px}}@media(max-width:550px){nav{grid-template-columns:1fr}nav button{display:flex;gap:10px;padding:9px 14px}nav b{display:inline;margin-left:8px}header .wrap{gap:6px}
 .metrics b{font-size:15px}video{height:270px}}
 </style>
@@ -47,17 +60,21 @@ aside{padding:20px}section{padding:23px 28px}video{width:100%;display:block;back
 <nav aria-label="切换方案"></nav>
 <div class="layout">
 <aside>
+<div class="monitor">
 <div class="row"><h3 id="source"></h3><span class="tag" id="clip"></span></div>
 <video id="player" playsinline controls preload="metadata"></video>
 <div class="chips"></div>
+</div>
 <div class="metrics"><div>首投日期<b id="when"></b></div><div>累计投放<b id="days"></b></div><div>关联计划<b id="plans"></b></div></div>
 <div class="quiet" id="proof"></div>
 <p id="curve"></p>
 <div class="links"><a id="link" target="_blank" rel="noreferrer">ADXRay 详情 ↗</a><a id="sheet" target="_blank">看全片分镜 ↗</a><a id="full" target="_blank">原片 ↗</a></div>
+<div id="style"></div>
 </aside>
 <section aria-live="polite">
 <div class="mini" id="type"></div>
 <h2 id="quote"></h2><p id="logline"></p>
+<div id="placement"></div>
 <div id="beats"></div>
 <div class="note" id="why"></div>
 </section>
@@ -73,13 +90,66 @@ aside{padding:20px}section{padding:23px 28px}video{width:100%;display:block;back
 <script>
 const plans=__PLANS__;
 const $=s=>document.querySelector(s), video=$('#player');
-let start, limit;
+let start, limit, anchors=[];
 const label = n => String(n).padStart(2, '0');
 function add(parent,tag,value) {
   const child=document.createElement(tag);
   child.textContent=value ?? '';
   parent.appendChild(child);
   return child;
+}
+function replay(seconds) {
+  video.currentTime=seconds;
+  video.play();
+  const box=video.getBoundingClientRect();
+  if(box.top<0 || box.bottom>innerHeight) video.scrollIntoView({block:'center'});
+}
+function highlight() {
+  const now=video.currentTime;
+  const current=anchors.findLast(a=>a.seconds<=now);
+  for(const a of anchors) {
+    a.button.classList.toggle('active',a===current);
+    a.row?.classList.toggle('active',a===current);
+  }
+}
+function breakdown(c) {
+  const style=$('#style'), beats=$('#beats'), placement=$('#placement');
+  style.replaceChildren();
+  beats.replaceChildren();
+  placement.replaceChildren();
+  const exp=c.experience;
+  style.hidden=placement.hidden=!exp;
+  if (!exp) {
+    for (const [t,h,body] of c.story) {
+      const beat=add(beats,'div');
+      beat.className='beat';
+      add(beat,'time',t+'s');
+      const part=add(beat,'div');
+      add(part,'b',h);
+      add(part,'p',body);
+    }
+    return;
+  }
+  for(const [key,title] of [['acting','表演与接话'],['rhythm','整体节奏'],['camera','镜头语言'],['comedy','笑点与情绪']]) {
+    const p=add(style,'p');
+    add(p,'b',title);
+    p.append(exp[key]);
+  }
+  add(placement,'b','《无尽冬日》植入　');
+  placement.append(exp.placement);
+  for (const [i,b] of exp.beats.entries()) {
+    const beat=add(beats,'div');
+    beat.className='beat';
+    const times=add(beat,'div');
+    add(times,'time',b.at+'–'+(exp.beats[i+1]?.at??c.len)+'s');
+    const jump=add(times,'button','▷ 原片 '+b.src+'s');
+    jump.onclick=()=>replay(b.src);
+    const part=add(beat,'div');
+    add(part,'b',b.name);
+    if(b.brand===true) add(part,'span','植入').className='tag';
+    add(part,'p','原片　'+b.watch).className='watch';
+    add(part,'p','新片　'+b.play);
+  }
 }
 for (const c of plans) {
   const b=add($('nav'),'button');
@@ -109,27 +179,23 @@ function show() {
   $('#type').textContent='方案 '+label(c.n)+'　/　'+c.title+'　·　预计 '+c.len+' 秒';
   $('#quote').textContent=c.line;
   $('#logline').textContent=c.one;
-  $('#beats').replaceChildren();
-  for (const [t,h,body] of c.story) {
-    const beat=add($('#beats'),'div');
-    beat.className='beat';
-    add(beat,'time',t+'s');
-    const part=add(beat,'div');
-    add(part,'b',h);
-    add(part,'p',body);
-  }
+  breakdown(c);
   $('#risk').textContent='拍摄重点　'+c.risk;
   $('#cast').textContent='角色图　'+c.cast;
   $('#song').textContent=c.track||'待核实';
   $('#song').removeAttribute('href');
   if(c.song_url?.startsWith('https://')) $('#song').href=c.song_url;
   $('.chips').replaceChildren();
-  for(const [s,title] of c.stops){
+  anchors=c.stops.map(([s,title],i)=>{
     const b=add($('.chips'),'button','▷ '+s+'s '+title);
-    b.onclick=()=>{video.currentTime=s;video.play()};
-  }
+    b.onclick=()=>replay(s);
+    return {seconds:s,button:b,row:c.experience?$('#beats').children[i]:null};
+  }).sort((a,b)=>a.seconds-b.seconds);
 }
-video.addEventListener('timeupdate',()=>{if(video.currentTime>=limit&&!video.paused)video.pause()});
+video.addEventListener('timeupdate',()=>{
+  if(video.currentTime>=limit&&!video.paused)video.pause();
+  highlight();
+});
 video.addEventListener('play',()=>{if(video.currentTime>=limit||video.currentTime<start)video.currentTime=start});
 show();
 addEventListener('hashchange',show);

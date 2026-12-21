@@ -14,7 +14,9 @@ def main():
     scan = commands.add_parser("scan", help="采集候选卡片和封面，不下载整批视频")
     fetch = commands.add_parser("fetch", help="按本批编号获取入围视频、日期和分镜预览")
     present = commands.add_parser("preview", help="将 concepts.json 和本地原片做成可跳转的选案页")
-    for command in (scan, fetch, present):
+    direction = commands.add_parser("direction", help="选案后导出该案的拍摄提纲，不提交生成")
+    direction.add_argument("choice", type=int, help="用户选定的方案序号，从 1 开始")
+    for command in (scan, fetch, present, direction):
         command.add_argument("--out", type=Path, required=True, help="批次目录，同一批次始终用同一路径")
     scan.add_argument("--keyword", default="", help="默认全游戏，可追加关键词补搜")
     scan.add_argument("--pages", type=int, default=1)
@@ -28,6 +30,9 @@ def main():
     out = args.out.resolve()
     if args.command == "preview":
         print(preview.render(out))
+        return
+    if args.command == "direction":
+        print(preview.direction(out, args.choice))
         return
     if args.command == "fetch":
         rows = catalog.pending(out, args.numbers)
