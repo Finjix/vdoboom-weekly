@@ -34,12 +34,12 @@ python -m weekly login
 ```powershell
 $batch = Join-Path 'D:\每周视频量产\vdoboom-weekly' (Get-Date -Format 'yyyyMMdd-HHmmss')
 python -m weekly scan --out $batch --pages 2
-python -m weekly scan --out $batch --keyword '疯狂水世界'
+python -m weekly scan --out $batch --keyword '剧情' --tag 写实
 python -m weekly scan --out $batch --keyword 'AI短剧' --sort '出现次数'
 python -m weekly fetch --out $batch 12 36 57
 ```
 
-- `scan` 按北京时间取包含当天的连续 90 天，同时勾选“新增素材”。默认按“最多计划使用”排序。可加 `--tag 真人` 或 `--tag 写实` 补搜。看 `search-*.jpg` 按编号选择，`queries.json` 记每次查询，`catalog.json` 记去重后的卡片。站点匹配总数和本批实际查看数量是两回事。
+- `scan` 按北京时间取包含当天的连续 90 天，同时勾选“新增素材”。默认按“最多计划使用”排序。可加 `--tag 真人` 或 `--tag 写实` 补搜。参考片只看是否为写实真人风格的 AI 剧情短剧或故事，不限游戏，包括《无尽冬日》。看 `search-*.jpg` 按编号选择，`queries.json` 记每次查询，`catalog.json` 记去重后的卡片。站点匹配总数和本批实际查看数量是两回事。
 - `fetch` 按原查询重开页面，以封面、产品和时长匹配，避免排名变化导致错取。榜单变动太大时重新扫描对应关键词并适当增加页数。只取选中参考的播放器视频，详情页首投超出窗口时剔除。每条成功后即保存，可重跑续取。
 - `videos/` 包含参考 MP4 和标秒预览。`sources.json` 保存详情页、投放周期、累计天数、关联计划数、编码与重复线索。历史来自同级批次的 `sources.json`，同一个候选不重复下载。相同内容标记 `duplicate`，相似开场标记 `similar`，仍应靠 Agent 对照画面识别剪辑变体。
 
