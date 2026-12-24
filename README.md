@@ -101,7 +101,7 @@ python -m weekly direction --out $batch 1
 # 核对提纲和用户意见后，直接在原仓库新建成片项目
 Set-Location -LiteralPath 'D:\project\video-boomer'
 $env:VIDEO_BOOMER_DATA = Join-Path $batch '制作'
-python -m boomer.drama new film01 --direction "$batch\direction.md" --sample-video "$batch\videos\012.mp4" --assets 'D:\finjix\素材\AI剧情角色' --aspect 16:9
+python -m boomer.drama new film01 --direction "$batch\direction.md" --sample-video "$batch\videos\012.mp4" --assets 'D:\finjix\素材\AI剧情角色' --aspect 9:16
 ```
 
 `--sample-video` 把原片关联到本地项目供分析。实际拍摄用用户定妆照和新场景图片。Agent 按原项目的 `docs/drama-playbook.md` 和 `docs/drama-script-spec.md` 把提纲写入分镜和剪辑。若导出速度为 1.2 倍，成片 2 秒动作在原素材中约需 2.4 秒，还要考虑裁切和单镜调速。以 `groups`、剪辑表、成片和原声复看为准。一条成片可能分多组生成，服务端失败后重新提交可能再次计费。
